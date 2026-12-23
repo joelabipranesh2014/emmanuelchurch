@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
-import { db, storage } from '../../../lib/firebase-admin';
+import { db } from '../../../lib/firebase-admin';
+import { del } from '@vercel/blob';
 
 // Mark this API route as server-rendered (not static)
 export const prerender = false;
@@ -33,21 +34,21 @@ export const DELETE: APIRoute = async ({ params }) => {
 
         const songData = songSnap.data();
         
-        // Delete the PDF file from Firebase Storage if it's a Firebase Storage URL
-        if (songData?.pdfUrl && songData.pdfUrl.startsWith('https://firebasestorage.googleapis.com')) {
+        // Delete the PDF file from Vercel Blob if it's a Vercel Blob URL
+        if (songData?.pdfUrl) {
             try {
-                // Extract the file path from the Storage URL
-                const url = new URL(songData.pdfUrl);
-                const pathMatch = url.pathname.match(/\/o\/(.+)\?/);
-                if (pathMatch) {
-                    const filePath = decodeURIComponent(pathMatch[1]);
-                    const bucket = storage.bucket();
-                    const file = bucket.file(filePath);
-                    await file.delete();
+                // Vercel Blob URLs contain 'blob.vercel-storage.com'
+                if (songData.pdfUrl.includes('blob.vercel-storage.com')) {
+                    await del(songData.pdfUrl);
                 }
-            } catch (storageError) {
-                console.error('Error deleting file from Storage:', storageError);
-                // Continue with Firestore deletion even if Storage deletion fails
+                // Also handle legacy Firebase Storage URLs (they won't be deleted, just logged)
+                else if (songData.pdfUrl.includes('storage.googleapis.com') || 
+                         songData.pdfUrl.includes('firebasestorage.googleapis.com')) {
+                    console.log('Legacy Firebase Storage URL found, skipping blob deletion:', songData.pdfUrl);
+                }
+            } catch (blobError) {
+                console.error('Error deleting file from Vercel Blob:', blobError);
+                // Continue with Firestore deletion even if Blob deletion fails
             }
         }
 
@@ -70,4 +71,3 @@ export const DELETE: APIRoute = async ({ params }) => {
         });
     }
 };
-
