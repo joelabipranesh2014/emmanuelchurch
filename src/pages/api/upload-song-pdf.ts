@@ -50,7 +50,7 @@ export const POST: APIRoute = async ({ request }) => {
         // Upload to Vercel Blob
         const blob = await put(filename, file, {
             access: 'public',
-            contentType: 'application/pdf',
+            addRandomSuffix: false,
         });
 
         return new Response(JSON.stringify({ 
